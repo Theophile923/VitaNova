@@ -309,9 +309,17 @@ function showSuccess(txid){
   document.getElementById("success-panel").style.display="block"; document.getElementById("txid-box").textContent="TXID: "+(txid||"--");
 }
 function openPaidDeed(){ document.getElementById("success-panel").style.display="none"; document.querySelector(".form-wrap").style.display=""; document.querySelector(".prog-wrap").style.display=""; showDeed(true); }
-// ── Exemple de test (visible seulement en mode test) ──
+
+// ── Exemple a charger (visible pour tous : aide a decouvrir l'outil) ──
+function formHasData(){
+  if(txt("t-nom")||txt("t-nat")||txt("t-addr")||txt("a-digital-desc")||v("a-pi")||v("a-digital-val")) return true;
+  if(collectHeirs().length) return true;
+  if(collect("im",immobCount).length||collect("mo",mobilCount).length) return true;
+  return false;
+}
 function loadExample(){
   try{
+    if(formHasData() && !confirm(L("Remplacer ce que vous avez deja saisi par un exemple ? (vos donnees actuelles seront perdues)","Replace what you have already entered with an example? (your current data will be lost)"))) return;
     var set=function(id,val){ var e=document.getElementById(id); if(e) e.value=val; };
     set("t-nom","EXEMPLE Jean"); set("t-dob","1980-01-01"); set("t-nat","Rwandaise"); set("t-mariage","marie");
     set("t-addr","KG 123 St, Kigali"); set("t-pays","RW"); set("c-lieu","Kigali"); set("a-pi","100");
@@ -320,14 +328,13 @@ function loadExample(){
     document.getElementById("immob-list").innerHTML=""; immobCount=0; addImmob("Maison a Kigali",50000000);
     document.getElementById("mobil-list").innerHTML=""; mobilCount=0; addMobil("Vehicule",8000000);
     updatePct(); updateAssets(); goTo(1);
-    t(L("Exemple charge (mode test)","Example loaded (test mode)"));
+    t(L("Exemple charge : modifiez-le avec vos informations","Example loaded: edit it with your own information"));
   }catch(e){ t("Erreur: "+e.message,"err"); }
 }
 function addExampleButton(){
-  if(!PI_SANDBOX) return;
   var fw=document.querySelector(".form-wrap"); if(!fw||document.getElementById("btn-example")) return;
   var b=document.createElement("button"); b.id="btn-example"; b.className="small-btn"; b.style.cssText="display:block;width:100%;margin-bottom:10px";
-  b.textContent="Charger un exemple (mode test) / Load example (test mode)"; b.onclick=loadExample;
+  b.textContent="Charger un exemple / Load example"; b.onclick=loadExample;
   fw.insertBefore(b,fw.firstChild);
 }
 
