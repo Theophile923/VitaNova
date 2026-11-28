@@ -64,6 +64,7 @@
     .nav-item:hover{background:rgba(74,107,255,0.12);color:#fff;}
     .nav-item.active{background:rgba(74,107,255,0.2);color:var(--blue);font-weight:700;}
     .nav-item.soon{opacity:0.5;cursor:not-allowed;}
+    .nav-item.soon:hover{background:none;color:var(--text);}
     .nav-icon{width:30px;height:30px;border-radius:7px;display:flex;
       align-items:center;justify-content:center;font-size:14px;flex-shrink:0;}
     .nav-badge{margin-left:auto;font-size:9px;font-weight:700;padding:2px 7px;
@@ -162,6 +163,7 @@
     .domain-card.live{border-left:3px solid var(--green);}
     .domain-card.demo{border-left:3px solid var(--blue);}
     .domain-card.soon-card{border-left:3px solid var(--gold);opacity:0.75;}
+    .domain-card.soon-card:hover{border-color:var(--border);border-left-color:var(--gold);transform:none;}
     .domain-card::before{
       content:'';position:absolute;top:0;right:0;width:80px;height:80px;
       border-radius:50%;opacity:0.04;
@@ -263,11 +265,11 @@
       LegacyVault
       <span class="nav-badge nb-demo">DEMO</span>
     </a>
-    <a class="nav-item" href="buildsmart.html">
-      <div class="nav-icon" style="background:rgba(74,107,255,0.15)">🏗️</div>
+    <div class="nav-item soon" title="Coming soon">
+      <div class="nav-icon" style="background:rgba(255,179,0,0.12)">🏗️</div>
       BuildSmart
-      <span class="nav-badge nb-demo">DEMO</span>
-    </a>
+      <span class="nav-badge nb-soon">SOON</span>
+    </div>
 
     <div class="nav-section">Account</div>
     <a class="nav-item" href="mailto:theophileh56@gmail.com">
@@ -310,7 +312,7 @@
   <div class="hero">
     <div class="hero-tag">PLANNING TOOLS FOR PI PIONEERS</div>
     <h1>Manage Your Life,<br/>Secure Your Future</h1>
-    <p>3 planning tools for business, succession and construction. Built for Rwanda, in French and English. Free preview; payments in Pi only.</p>
+    <p>Planning tools for business, succession and construction (BuildSmart coming soon). Built for Rwanda, in French and English. Free preview; payments in Pi only.</p>
     <div class="stats-row">
       <div class="stat"><div class="stat-num">3</div><div class="stat-lbl">Domains</div></div>
       <div class="stat"><div class="stat-num">2</div><div class="stat-lbl">Languages</div></div>
@@ -373,8 +375,8 @@
         <a class="btn-open blue" href="legacyvault.html">Open LegacyVault →</a>
       </div>
 
-      <!-- 3. BuildSmart -->
-      <div class="domain-card demo">
+      <!-- 3. BuildSmart (bientot / coming soon) -->
+      <div class="domain-card soon-card">
         <div class="domain-top">
           <div class="domain-left">
             <div class="domain-icon" style="background:linear-gradient(135deg,#F39C12,#FFB300)">🏗️</div>
@@ -383,13 +385,13 @@
               <div class="domain-priority">Construction · Priority #3</div>
             </div>
           </div>
-          <span class="badge b-demo">DEMO</span>
+          <span class="badge b-soon">SOON</span>
         </div>
-        <div class="domain-desc">Construction cost estimator for houses, buildings and renovations. Get a cost breakdown by construction phase, a materials estimate, a room-area calculator, a financing plan with loan schedule, Smart House options and a property condition score, in FRW, USD and Pi. Indicative estimates only — not a substitute for an architect, engineer or certified appraisal.</div>
+        <div class="domain-desc">Coming soon: a construction assistant to help owners and engineers prepare an estimated cost and a quote for a house or building project. Indicative estimates only — not a substitute for an architect, engineer or certified appraisal.</div>
         <div class="domain-price">
-          <span>Full Estimate PDF: <span class="paid">3π</span></span>
+          <span>Status: <span class="paid">Coming soon</span></span>
         </div>
-        <a class="btn-open blue" href="buildsmart.html">Open BuildSmart →</a>
+        <div class="btn-open disabled">Coming soon</div>
       </div>
 
     </div>
@@ -405,7 +407,7 @@
       <div class="p-card">
         <div class="p-name">🆓 Free Preview</div>
         <div class="p-pi">0π</div>
-        <div class="p-usd">Preview of every tool, with a watermark on printed documents</div>
+        <div class="p-usd">Preview of every available tool, with a watermark on printed documents</div>
       </div>
       <div class="p-card featured">
         <div class="p-name">📄 Full report or document (per tool)</div>
