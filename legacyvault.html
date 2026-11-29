@@ -192,6 +192,10 @@ body.reporting .topbar,body.reporting .hero,body.reporting .legal-warn,body.repo
     <div class="chk-row"><input type="checkbox" id="chk3"/><label for="chk3" data-fr="Je m'engage a faire valider ce document par un notaire agree" data-en="I commit to having this document validated by a licensed notary">Je m'engage a le faire valider par un notaire</label></div>
     <button class="btn-s" id="btn-preview" onclick="showDeed()" data-fr="Voir le document (apercu gratuit)" data-en="View the document (free preview)">Voir le document (apercu gratuit)</button>
     <button class="btn-pay" id="btn-pay" onclick="pay()" data-fr="Payer 3 Pi — Debloquer la version complete" data-en="Pay 3 Pi — Unlock the full version">Payer 3 Pi — Debloquer la version complete</button>
+    <div id="pay-debug" style="margin-top:10px;border:1px dashed rgba(255,255,255,0.2);border-radius:8px;padding:8px;font-size:10px;color:#9CA3AF;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><strong>Journal du paiement (diagnostic)</strong><button class="small-btn" onclick="dbgClear()" style="padding:2px 8px;font-size:10px;">Effacer</button></div>
+      <pre id="pay-debug-lines" style="white-space:pre-wrap;word-break:break-word;font-family:monospace;font-size:10px;">(vide)</pre>
+    </div>
     <button class="btn-s" onclick="goTo(5)" data-fr="Retour" data-en="Back">Retour</button>
     <div style="text-align:center;margin-top:12px"><button class="small-btn" onclick="saveDraft(true)" data-fr="Sauvegarder sur cet appareil" data-en="Save on this device">Sauvegarder sur cet appareil</button> <button class="small-btn" onclick="restoreDraft()" data-fr="Restaurer" data-en="Restore">Restaurer</button> <button class="small-btn" onclick="eraseDraft()" style="border-color:var(--red);color:var(--red)" data-fr="Effacer mes donnees" data-en="Erase my data">Effacer mes donnees</button></div>
   </div>
@@ -240,6 +244,24 @@ function attr(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/"/g
 function fmtFRW(n){ return (Math.round(n)||0).toLocaleString()+" FRW"; }
 function t(msg,type){ const el=document.getElementById("toast"); el.textContent=msg; el.className=type||""; el.style.display="block"; setTimeout(function(){ el.style.display="none"; },3500); }
 
+// ── Journal de diagnostic du paiement (affiche a l'ecran, utile dans Pi Browser) ──
+function dbgRender(){
+  try{
+    var box=document.getElementById("pay-debug-lines"); if(!box) return;
+    var arr=[]; try{ arr=JSON.parse(localStorage.getItem("vn_pay_debug")||"[]"); }catch(e){}
+    box.textContent=arr.join("\n")||"(vide)";
+  }catch(e){}
+}
+function dbg(msg){
+  try{
+    var arr=[]; try{ arr=JSON.parse(localStorage.getItem("vn_pay_debug")||"[]"); }catch(e){}
+    arr.push(new Date().toLocaleTimeString()+" "+msg); if(arr.length>30) arr=arr.slice(-30);
+    try{ localStorage.setItem("vn_pay_debug",JSON.stringify(arr)); }catch(e){}
+    dbgRender();
+  }catch(e){}
+}
+function dbgClear(){ try{ localStorage.removeItem("vn_pay_debug"); }catch(e){} dbgRender(); }
+
 // ── Pi ──
 class AuthService{ constructor(){ this.user=null; } onIncompletePaymentFound(p){ handleIncompletePayment(p); }
   async login(scopes){ try{ await Pi.init({version:"2.0",sandbox:PI_SANDBOX}); const a=await Pi.authenticate(scopes,this.onIncompletePaymentFound); this.user=a.user; return {success:true,user:a.user}; }catch(e){ return {success:false,error:e.message}; } } }
@@ -247,7 +269,7 @@ const piService=new AuthService();
 async function callPaymentApi(path, body){
   const r = await fetch(API_BASE + path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
   let data = {}; try{ data = await r.json(); }catch(e){}
-  if(!r.ok) throw new Error(data.error || ("HTTP " + r.status));
+  if(!r.ok) throw new Error((data.error || ("HTTP " + r.status)) + (data.piStatus ? " | Pi " + data.piStatus : "") + (data.piMessage ? " : " + data.piMessage : ""));
   return data;
 }
 async function paymentsAvailable(){
@@ -287,20 +309,45 @@ function refreshPaidUI_base(){ const b=document.getElementById("btn-pay"); if(b)
 function refreshPaidUI(){ refreshPaidUI_base(); syncResetButton(); }
 async function pay(){
   if(!validate(6)) return;
-  if(!(await paymentsAvailable())){ t(L("Paiement bientot disponible","Payment coming soon")+" (code "+window._payStatus+")","err"); return; }
-  if(!piService.user){ t(L("Connexion a Pi...","Connecting to Pi...")); const hint=setTimeout(function(){ t(L("En attente de Pi... Ouvrez cette page dans Pi Browser","Waiting for Pi... open this page in Pi Browser"),"err"); },10000); const r=await piService.login(["username","payments"]); clearTimeout(hint); if(!r.success){ t(L("Ouvrez dans Pi Browser","Open in Pi Browser"),"err"); return; } document.getElementById("uname").textContent="@"+r.user.username; document.getElementById("user-badge").style.display="flex"; }
+  dbg("Debut du paiement (mode test="+PI_SANDBOX+", page="+location.origin+")");
+  const avail=await paymentsAvailable();
+  dbg("Controle du serveur : code "+window._payStatus+(avail?" (OK)":" (ECHEC)"));
+  if(!avail){ t(L("Paiement bientot disponible","Payment coming soon")+" (code "+window._payStatus+")","err"); return; }
+  if(!piService.user){
+    t(L("Connexion a Pi...","Connecting to Pi..."));
+    const hint=setTimeout(function(){ t(L("En attente de Pi... Ouvrez cette page dans Pi Browser","Waiting for Pi... open this page in Pi Browser"),"err"); },10000);
+    const r=await piService.login(["username","payments"]);
+    clearTimeout(hint);
+    dbg("Connexion Pi : "+(r.success?"OK":"ECHEC "+(r.error||"")));
+    if(!r.success){ t(L("Ouvrez dans Pi Browser","Open in Pi Browser"),"err"); return; }
+    document.getElementById("uname").textContent="@"+r.user.username; document.getElementById("user-badge").style.display="flex";
+  }
   t(L("Paiement en cours...","Processing payment..."));
   const ts=Date.now(), uid=piService.user&&piService.user.username||"user";
+  let approvalAsked=false;
   try{
     await Pi.init({version:"2.0",sandbox:PI_SANDBOX});
     vnPay("initiated");
+    dbg("Demande de paiement envoyee a Pi");
+    setTimeout(function(){ if(!approvalAsked) dbg("ALERTE : Pi n'a pas demande l'approbation au serveur apres 20 s"); },20000);
     Pi.createPayment({amount:REPORT_PRICE_PI,memo:"LEGACYVAULT-"+ts+"-"+uid,metadata:{type:"legacyvault_deed",userId:uid,timestamp:ts}},{
-      onReadyForServerApproval:function(id){ callPaymentApi("/api/pi/approve",{paymentId:id}).catch(function(e){ console.error(e); t(L("Serveur de paiement indisponible","Payment server unavailable"),"err"); }); },
-      onReadyForServerCompletion:function(id,txid){ callPaymentApi("/api/pi/complete",{paymentId:id,txid:txid}).then(function(){ showSuccess(txid); }).catch(function(e){ console.error(e); t(L("Paiement non confirme — contactez-nous","Payment not confirmed — contact us"),"err"); }); },
-      onCancel:function(){ vnPay("cancelled"); t(L("Annule","Cancelled"),"err"); },
-      onError:function(e){ console.error(e); vnPay("error"); t(L("Erreur paiement","Payment error"),"err"); }
+      onReadyForServerApproval:function(id){
+        approvalAsked=true;
+        dbg("Pi demande l'approbation (paiement "+String(id).slice(0,6)+"...)");
+        callPaymentApi("/api/pi/approve",{paymentId:id})
+          .then(function(){ dbg("Serveur : approbation OK"); })
+          .catch(function(e){ console.error(e); dbg("Serveur : approbation REFUSEE - "+e.message); t(L("Serveur de paiement indisponible","Payment server unavailable"),"err"); });
+      },
+      onReadyForServerCompletion:function(id,txid){
+        dbg("Pi demande la confirmation (txid "+String(txid).slice(0,6)+"...)");
+        callPaymentApi("/api/pi/complete",{paymentId:id,txid:txid})
+          .then(function(){ dbg("Serveur : confirmation OK"); showSuccess(txid); })
+          .catch(function(e){ console.error(e); dbg("Serveur : confirmation REFUSEE - "+e.message); t(L("Paiement non confirme — contactez-nous","Payment not confirmed — contact us"),"err"); });
+      },
+      onCancel:function(){ dbg("Paiement annule (onCancel)"); vnPay("cancelled"); t(L("Annule","Cancelled"),"err"); },
+      onError:function(e){ console.error(e); dbg("Erreur Pi : "+((e&&e.message)||e)); vnPay("error"); t(L("Erreur paiement","Payment error"),"err"); }
     });
-  }catch(e){ t(L("Pi Browser requis","Pi Browser required"),"err"); }
+  }catch(e){ dbg("Exception : "+(e&&e.message)); t(L("Pi Browser requis","Pi Browser required"),"err"); }
 }
 function showSuccess(txid){
   vnPay("confirmed"); vnDone();
@@ -339,7 +386,7 @@ function addExampleButton(){
 }
 
 window.addEventListener("load",function(){
-  addExampleButton(); applyLang(); addBenef(); addImmob(); addMobil(); refreshPaidUI(); checkSaved();
+  addExampleButton(); applyLang(); dbgRender(); addBenef(); addImmob(); addMobil(); refreshPaidUI(); checkSaved();
   setTimeout(function(){ piService.login(["username","payments"]).then(function(r){ if(r&&r.success){ document.getElementById("uname").textContent="@"+r.user.username; document.getElementById("user-badge").style.display="flex"; } }).catch(function(){}); },400);
 });
 
