@@ -269,7 +269,7 @@ const piService=new AuthService();
 async function callPaymentApi(path, body){
   const r = await fetch(API_BASE + path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
   let data = {}; try{ data = await r.json(); }catch(e){}
-  if(!r.ok) throw new Error((data.error || ("HTTP " + r.status)) + (data.piStatus ? " | Pi " + data.piStatus : "") + (data.piMessage ? " : " + data.piMessage : ""));
+  if(!r.ok) throw new Error((data.error || ("HTTP " + r.status)) + (data.piStatus ? " | Pi " + data.piStatus : "") + (data.piMessage ? " : " + data.piMessage : "") + (data.tried ? " | essais: " + data.tried : "") + (data.memeCle ? " | ATTENTION: les deux cles sont identiques" : ""));
   return data;
 }
 async function paymentsAvailable(){
@@ -313,15 +313,15 @@ async function pay(){
   const avail=await paymentsAvailable();
   dbg("Controle du serveur : code "+window._payStatus+(avail?" (OK)":" (ECHEC)"));
   if(!avail){ t(L("Paiement bientot disponible","Payment coming soon")+" (code "+window._payStatus+")","err"); return; }
-  if(!piService.user){
-    t(L("Connexion a Pi...","Connecting to Pi..."));
-    const hint=setTimeout(function(){ t(L("En attente de Pi... Ouvrez cette page dans Pi Browser","Waiting for Pi... open this page in Pi Browser"),"err"); },10000);
-    const r=await piService.login(["username","payments"]);
-    clearTimeout(hint);
-    dbg("Connexion Pi : "+(r.success?"OK":"ECHEC "+(r.error||"")));
-    if(!r.success){ t(L("Ouvrez dans Pi Browser","Open in Pi Browser"),"err"); return; }
-    document.getElementById("uname").textContent="@"+r.user.username; document.getElementById("user-badge").style.display="flex";
-  }
+  // Toujours se reconnecter avec l'autorisation « payments » juste avant de payer :
+  // une connexion faite plus tot (par exemple depuis l'accueil) peut ne pas l'avoir.
+  t(L("Connexion a Pi...","Connecting to Pi..."));
+  const hint=setTimeout(function(){ t(L("En attente de Pi... Ouvrez cette page dans Pi Browser","Waiting for Pi... open this page in Pi Browser"),"err"); },10000);
+  const r=await piService.login(["username","payments"]);
+  clearTimeout(hint);
+  dbg("Connexion Pi (avec autorisation paiement) : "+(r.success?"OK":"ECHEC "+(r.error||"")));
+  if(!r.success){ t(L("Ouvrez dans Pi Browser","Open in Pi Browser"),"err"); return; }
+  document.getElementById("uname").textContent="@"+r.user.username; document.getElementById("user-badge").style.display="flex";
   t(L("Paiement en cours...","Processing payment..."));
   const ts=Date.now(), uid=piService.user&&piService.user.username||"user";
   let approvalAsked=false;
