@@ -13,6 +13,9 @@ const API_KEYS = [
   { name: "PI_API_KEY_LIVE", value: process.env.PI_API_KEY_LIVE },
 ].filter(function (k) { return !!k.value; });
 
+// Vrai si les deux cles sont identiques (erreur de copie frequente) ; la valeur des cles n'est jamais affichee.
+const SAME_KEY = API_KEYS.length === 2 && API_KEYS[0].value === API_KEYS[1].value;
+
 // Journal en memoire (les 10 derniers evenements). Meilleur effort : il peut se vider quand Vercel redemarre le serveur.
 const events = [];
 function record(ev) {
@@ -33,6 +36,7 @@ function cors(req, res) {
 // Appelle Pi avec la premiere cle ; si Pi dit que la cle ne convient pas (401/403/404), essaie la suivante.
 async function piPost(path, payload) {
   let last = null;
+  const tried = [];
   for (const k of API_KEYS) {
     const r = await fetch(PI_API + path, {
       method: "POST",
@@ -40,7 +44,8 @@ async function piPost(path, payload) {
       body: JSON.stringify(payload),
     });
     const data = await r.json().catch(function () { return {}; });
-    last = { ok: r.ok, status: r.status, data: data, keyName: k.name };
+    tried.push(k.name + "=" + r.status);
+    last = { ok: r.ok, status: r.status, data: data, keyName: k.name, tried: tried.join(", ") };
     if (r.ok) return last;
     if (r.status !== 401 && r.status !== 403 && r.status !== 404) return last;
   }
@@ -59,6 +64,7 @@ module.exports = async function handler(req, res) {
     if (diag) {
       return res.status(200).json({
         keysConfigured: { PI_API_KEY: !!process.env.PI_API_KEY, PI_API_KEY_LIVE: !!process.env.PI_API_KEY_LIVE },
+        memeCle: SAME_KEY,
         events: events,
       });
     }
@@ -89,7 +95,7 @@ module.exports = async function handler(req, res) {
     });
     if (!out.ok) {
       console.error("Approbation refusee par Pi :", out.status, JSON.stringify(out.data));
-      return res.status(502).json({ error: "Approbation refusee par Pi", piStatus: out.status, piMessage: piMessage });
+      return res.status(502).json({ error: "Approbation refusee par Pi", piStatus: out.status, piMessage: piMessage, tried: out.tried, memeCle: SAME_KEY });
     }
     return res.status(200).json({ ok: true, paymentId: paymentId, status: out.data.status || null });
   } catch (e) {
